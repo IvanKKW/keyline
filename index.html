@@ -133,7 +133,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0}
       <div class="note"><b>Play along with any song, legally.</b> Melodies and lyrics are copyrighted; chord progressions generally aren’t. Look up a song’s chords (or work them out by ear), type them here, and Keyline writes a piano accompaniment in the style you choose. Practise it in the player, or start the official recording in your music app and play along — use Tap to match its tempo.</div>
       <div class="card">
         <h3>Paste a chord sheet</h3>
-        <p>Copied chords with lyrics from a chord site or songbook? Paste the whole thing here. Keyline keeps only the chord lines and section labels and throws the lyrics away, then fills in the chart below.</p>
+        <p>Copied chords with lyrics from a chord site or songbook? Select all the text on the song page, copy, and paste it here. Keyline keeps the chords and section labels and throws the lyrics away, then fills in the chart below. Works with chords on their own lines above the lyrics and with chords written inside the lyrics (as on Quuple). The page doesn’t say how many beats each chord lasts, so check the bars and adjust “chords per bar”.</p>
         <textarea id="shText" spellcheck="false" placeholder="[Verse]&#10;C          G&#10;(lyrics line…)&#10;Am         F&#10;(lyrics line…)" style="min-height:110px"></textarea>
         <div class="grid2"><div><label class="f" for="shPer">Chords per bar</label><select id="shPer"><option value="1">1 (most songs)</option><option value="2">2</option></select></div></div>
         <div class="btns"><button class="btn primary" id="shGo">Use these chords</button></div>
@@ -1346,11 +1346,24 @@ $('#bkSend').onclick=async()=>{const txt=JSON.stringify(backupObj());const name=
 $('#bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const n=mergeIn(JSON.parse(await f.text()));$('#bkErr').textContent=`Merged: ${n} lesson results or songs added or improved. Nothing was overwritten with worse results.`}catch(err){$('#bkErr').textContent='That file isn’t a Keyline backup.'}};
 
 /* ================= chord sheets (paste, lyrics dropped) ================= */
-function sheetToChart(txt,perBar){const out=[];for(const raw of txt.split(/\r?\n/)){const line=raw.trim();if(!line)continue;
-  if(/^\[?\s*(intro|verse|pre-?chorus|chorus|bridge|outro|interlude|hook|refrain|solo|主歌|副歌|间奏|間奏|サビ|aメロ|bメロ|cメロ|벌스|후렴|브릿지)[^\]]*\]?\s*:?$/i.test(line)){out.push('['+line.replace(/[\[\]:]/g,'').trim()+']');continue}
-  if(line.includes('|')){const ok=line.split('|').every(b=>b.trim().split(/\s+/).filter(Boolean).every(t=>t==='%'||/^n\.?c\.?$/i.test(t)||parseChord(t)));if(ok){out.push(line);continue}}
-  const toks=line.split(/\s+/).map(t=>t.replace(/^[(]+|[),]+$/g,''));const cs=toks.filter(t=>parseChord(t));if(cs.length&&cs.length>=toks.length*.7)for(let i=0;i<cs.length;i+=perBar)out.push('| '+cs.slice(i,i+perBar).join(' ')+' |')}
-  return out.join('\n')}
+const CH_RE=/([A-G](?:♭|♯|#|b)?)(maj9|maj7|madd9|m7b5|m7♭5|mmaj7|mM7|min7|sus4|sus2|add9|add2|dim7|7sus4|dim|aug|min|maj|sus|m9|m7|m6|M7|°7|11|13|ø|°|m|9|7|6|5|\+|-)?(?:\/([A-G](?:♭|♯|#|b)?))?/g;
+function normChord(t){return t.replace(/♭/g,'b').replace(/♯/g,'#').replace(/m7b5$/,'m7b5').replace(/^([A-G][#b]?)maj$/,'$1').replace(/^([A-G][#b]?)M7/,'$1maj7')}
+function inlineChords(line){const out=[];CH_RE.lastIndex=0;let m;while((m=CH_RE.exec(line))){const i=m.index,tok=m[0],prev=i?line[i-1]:' ',next=line[i+tok.length]||' ';
+    const inWord=/[a-zà-ÿ]/.test(prev)||(/[A-Z]/.test(prev)&&tok.length>1&&!/[A-G]/.test(prev));const wordStart=/[\s\-(\[*"“]/.test(prev)||i===0;const acc=/[♭♯#]/.test(tok)&&tok.length>1;
+    const endsOk=!/[a-zà-ÿ]/.test(next)||inWord||acc||/^[A-G][♭♯#b]?(m|maj7|m7|7|sus4|dim|add9)/.test(tok)&&tok.length>1&&!/^[A-G][a-z]{2,}/.test(tok+next);
+    if(!(inWord||wordStart)||!endsOk||(wordStart&&!inWord&&/[a-zà-ÿ]/.test(next)&&tok.length===1)){continue}
+    if(/[A-Z]/.test(next)&&!inWord&&!/[\s]/.test(prev)&&i)continue;
+    const c=normChord(tok);if(parseChord(c))out.push(c)}return out}
+function sheetToChart(txt,perBar){const out=[];const lines=txt.split(/\r?\n/).map(l=>l.replace(/\*\*/g,'').trim()).filter(Boolean);
+  const inline=lines.filter(l=>/[a-z][A-G](?:♭|♯|#|m|7|\s)/.test(l)).length>=2;const pend=[];const flush=()=>{for(let i=0;i<pend.length;i+=perBar)out.push('| '+pend.slice(i,i+perBar).join(' ')+' |');pend.length=0};
+  for(const line of lines){
+    if(/^\[?\s*(intro|verse|pre-?chorus|chorus|post-?chorus|bridge|outro|ending|interlude|instrumental|break|hook|refrain|solo|主歌|副歌|间奏|間奏|サビ|aメロ|bメロ|cメロ|벌스|후렴|브릿지)[^\]]*\]?\s*:?$/i.test(line)){flush();out.push('['+line.replace(/[\[\]:]/g,'').trim()+']');continue}
+    if(line.startsWith('|')||line.endsWith('|')){const bars=line.replace(/^\||\|$/g,'').split(/\s[-|]\s|\|/).map(b=>b.split(/\s*,\s*|\s+/).filter(Boolean).map(normChord));
+      if(bars.length&&bars.every(b=>b.length&&b.every(t=>t==='%'||/^n\.?c\.?$/i.test(t)||parseChord(t)))){flush();out.push('| '+bars.map(b=>b.join(' ')).join(' | ')+' |');continue}}
+    const toks=line.split(/\s+/).map(t=>normChord(t.replace(/^[(]+|[),]+$/g,'')));const cs=toks.filter(t=>parseChord(t));
+    if(cs.length&&cs.length>=toks.length*.7){pend.push(...cs);continue}
+    if(inline)pend.push(...inlineChords(line))}
+  flush();return out.join('\n')}
 $('#shGo').onclick=()=>{const r=sheetToChart($('#shText').value,+$('#shPer').value);if(!r){$('#shErr').textContent='No chords found. Paste the chord sheet including its chord lines (e.g. “C  G  Am  F”).';return}$('#chText').value=r;$('#shText').value='';$('#shErr').textContent='Chords copied into the chart below; lyrics were discarded. Check the bars, then Practise.'};
 $('#touchGo').onclick=()=>{if(!(Conn.ble||Conn.midiNames.length)){$('#touchOut').textContent='Connect your piano first (top of this page) — phone-screen keys have no touch sensitivity.';return}Touch.start()};
 
