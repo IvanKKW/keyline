@@ -73,6 +73,7 @@ h3{font-size:17px;margin:0}
 .lvdesc{color:var(--mute);font-size:14px;margin:6px 0 4px}
 .row{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;padding:11px 2px;border-bottom:1px solid var(--line);min-height:52px}
 .row:hover{background:var(--panel2)}
+.row.hard{background:rgba(212,42,42,.07);box-shadow:inset 3px 0 0 #d42a2a}.row.hard b{color:#b3261e}.row small.why{color:#b3261e;display:block}.row small.arrtag{color:#9a6700;display:block}
 .row .n{color:var(--mute);font-variant-numeric:tabular-nums;font-size:14px}
 .row b{font-weight:600;display:block;line-height:1.3}
 .row small{color:var(--mute);font-size:13px;display:block;line-height:1.35}
@@ -125,6 +126,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0}
     <div id="tab-songs" hidden>
       <div class="srch"><input type="search" id="libQ" placeholder="Search title or composer" aria-label="Search the library"></div>
       <div class="chips" id="libChips" role="group"></div>
+      <p class="sub" style="margin:4px 2px 8px"><span style="color:#b3261e">Red</span> = not playable at your level yet, even the tune alone — it says which level unlocks it. <span style="color:#9a6700">Easy/Medium for now</span> = opens in a simpler arrangement for your level.</p>
       <div class="note" id="libNote"><b>Where the songs come from.</b> Classical pieces are full scores from the <b>Mutopia Project</b> (public domain or Creative Commons; credit and a printable PDF link are on each piece). Chinese folk songs come from the <b>Essen Folksong Collection</b>; Japanese folk songs from an 1895 Osaka collection typeset by Mutopia. Current chart songs are copyrighted, so none can be bundled for free — use <b>Any song</b> (chords) or import a file you’re allowed to use under <b>My songs</b>.</div>
       <p class="cnt" id="libCnt"></p>
       <div id="libList"></div>
@@ -1094,7 +1096,7 @@ let TODAY=[];
 function todayPlan(){const f=frontier();const fl=f>=0?FLAT[f].lv:0;const day=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
   const scl=COURSE.find(l=>l.t==='Scales and fingering');const warmPool=fl<COURSE.indexOf(scl)?[COURSE[0].L[2],COURSE[0].L[3]]:scl.L;const warm=warmPool[day%warmPool.length];
   const maxLv=fl<3?1:fl<6?2:fl<9?3:5;const songs=[...SONGS.filter(x=>x.lv<=maxLv&&x.lv>=maxLv-1),...(LIB||[]).filter(x=>x.lv<=maxLv&&x.lv>=Math.max(1,maxLv-1)).map(x=>({id:x.id,kind:'lib',t:x.t,lib:x,song:()=>libSong(x),o:{}}))];
-  let song=songs.length?songs[(day*7)%songs.length]:SONGS[0];
+  const okS=songs.filter(x=>{try{return!songStatus(x).red}catch(e){return true}});const pool=okS.length?okS:songs;let song=pool.length?pool[(day*7)%pool.length]:SONGS[0];
   try{const{L,list}=songbook();const bk=list.filter(x=>!x.r.miss.length&&!x.r.tr);if(bk.length&&day%2===0){const x=bk[(day>>1)%bk.length];const sh=L.S.has('sheet');song={id:null,kind:'chords',t:x.t,song:()=>chordSong(x.cfg),o:{mode:'wait',sheet:sh,free:sh},sub:'From your songbook — you play the chords'}}}catch(e){}
   const sf8=FLAT.find(l=>l.id==='sf-8');const read=weakItem()||(doneL(sf8)||f>FLAT.indexOf(sf8)+3?ladderItem():sf8);const lesson=continueTarget();
   return[{k:'warm',label:'Warm-up',item:warm,d:'Fingers and hand shape'},{k:'read',label:'Reading',item:read,d:read.id==='weak'?'Your weak notes':read.kind==='ladder'?'Adapts to how well you read':'Sharps and flats drill'},{k:'lesson',label:'Lesson',item:lesson,d:`Level ${lesson.lv+1} · ${COURSE[lesson.lv].t}`},{k:'song',label:'Song',item:song,d:song.lib?song.lib.c:song.sub||''}]}
@@ -1128,15 +1130,15 @@ $('#tab-learn').onclick=e=>{const sk=e.target.closest('[data-skip]');if(sk){for(
   const b=e.target.closest('[data-id]');if(!b)return;openItem(FLAT.find(l=>l.id===b.dataset.id))};
 
 let songFilter='all',libShow=80,LIB=null,libErr='';
-const GROUPS=[['all','All'],['starter','Starter'],['cl','Classical'],['zh','中文 folk'],['ja','日本 folk'],['ko','한국어'],['folk','English & world folk']];
+const GROUPS=[['ok','Playable now'],['all','All'],['starter','Starter'],['cl','Classical'],['zh','中文 folk'],['ja','日本 folk'],['ko','한국어'],['folk','English & world folk']];
 async function loadLib(){if(LIB||libErr)return;try{const r=await fetch('library.json');if(!r.ok)throw new Error('HTTP '+r.status);LIB=(await r.json()).items}catch(e){libErr='The full library (library.json) didn’t load — it must sit beside this page and be opened over http(s). Starter songs still work.'}renderSongs();if($('#player').hidden)renderLearn()}
 function libSong(x){const notes=[];let t=0;const a=x.n;for(let i=0;i<a.length;i+=4){t+=a[i];notes.push({...spellMidi(a[i+1],x.k),start:t/12,dur:a[i+2]/12,hand:a[i+3]?'L':'R',finger:0})}return finalize({title:x.t,tempo:x.bpm,num:x.ts[0],den:x.ts[1],fifths:x.k,key:'',pickup:x.pu?x.pu/12:0,notes,rests:[]})}
 function renderSongs(){const q=($('#libQ').value||'').trim().toLowerCase();
   $('#libChips').innerHTML=GROUPS.map(([k,v])=>`<button data-f="${k}" aria-pressed="${k===songFilter}">${v}</button>`).join('');
   const all=[...SONGS.map(x=>({...x,_s:1,grp:x.lang==='en'?'folk':x.lang})),...(LIB||[]).map(x=>({...x,grp:x.g}))];
-  const list=all.filter(x=>(songFilter==='all'||(songFilter==='starter'?x._s:x.grp===songFilter))&&(!q||(x.t+' '+(x.c||'')+' '+(x.sub||'')).toLowerCase().includes(q)));
+  const list=all.filter(x=>(songFilter==='all'||(songFilter==='ok'?!songStatus(x).red:songFilter==='starter'?x._s:x.grp===songFilter))&&(!q||(x.t+' '+(x.c||'')+' '+(x.sub||'')).toLowerCase().includes(q)));
   $('#libCnt').textContent=(LIB?'':libErr?libErr+' ':'Loading the full library… ')+`${list.length} piece${list.length===1?'':'s'}`;
-  let h='';for(const x of list.slice(0,libShow)){const p=bestOf(x.id);h+=x._s?`<button class="row" data-sid="${x.id}"><span class="n">Lv ${Math.min(5,x.lv)}</span><span><b>${esc(x.t)}</b><small>${esc(x.sub)} · starter${p?` · best ${p.p}%${p.lab}`:''}</small></span>${starHtml(p?p.s:0)}</button>`:`<button class="row" data-lid="${esc(x.id)}"><span class="n">Lv ${x.lv}</span><span><b>${esc(x.t)}</b><small>${esc(x.c)}${x.sub?' · '+esc(x.sub):''} · ${x.cnt} notes${p?` · best ${p.p}%${p.lab}`:''}</small></span>${starHtml(p?p.s:0)}</button>`}
+  let h='';for(const x of list.slice(0,libShow)){const p=bestOf(x.id);const st=songStatus(x);const cls=st.red?'row hard':'row';const tag=st.txt?`<small class="${st.red?'why':'arrtag'}">${esc(st.txt)}</small>`:'';h+=x._s?`<button class="${cls}" data-sid="${x.id}"><span class="n">Lv ${Math.min(5,x.lv)}</span><span><b>${esc(x.t)}</b><small>${esc(x.sub)} · starter${p?` · best ${p.p}%${p.lab}`:''}</small>${tag}</span>${starHtml(p?p.s:0)}</button>`:`<button class="${cls}" data-lid="${esc(x.id)}"><span class="n">Lv ${x.lv}</span><span><b>${esc(x.t)}</b><small>${esc(x.c)}${x.sub?' · '+esc(x.sub):''} · ${x.cnt} notes${p?` · best ${p.p}%${p.lab}`:''}</small>${tag}</span>${starHtml(p?p.s:0)}</button>`}
   if(list.length>libShow)h+=`<button class="btn more" id="libMore">Show more (${list.length-libShow} left)</button>`;
   $('#libList').innerHTML=h;const mo=$('#libMore');if(mo)mo.onclick=()=>{libShow+=80;renderSongs()}}
 $('#libQ').oninput=()=>{libShow=80;renderSongs()};
@@ -1596,6 +1598,22 @@ const nextArr=a=>a==='easy'?'medium':'full';
 function bestOf(id){for(const[k,lab]of[[id,''],[id+'#medium',' (Medium)'],[id+'#easy',' (Easy)']]){const p=prog[k];if(p)return{...p,lab}}return null}
 function userTier(){const f=frontier();const last=t=>{const L=COURSE.find(l=>l.t===t);return L?FLAT.indexOf(L.L[L.L.length-1]):1e9};let t=1;for(const lv of['Hands together','Chords and pop accompaniment','Intermediate pieces','Advanced technique'])if(f>=last(lv))t++;return t}
 function autoArr(it){const dl=Math.min(5,it.lib?it.lib.lv:(it.lv||1));const t=userTier();if(t===1)return'easy';return dl<=t?'full':dl===t+1?'medium':'easy'}
+/* ================= can I play this yet? ================= */
+const NEEDS_CACHE=new Map();
+function rawNotes(x){if(x.lib||x.n){const L=x.lib||x;const a=L.n;const out=[];let t=0;for(let i=0;i<a.length;i+=4){t+=a[i];out.push({start:t/12,dur:a[i+2]/12,midi:a[i+1],hand:a[i+3]?'L':'R'})}return{notes:out,fifths:L.k,num:L.ts[0],den:L.ts[1]}}
+  const s=parseSong(x.s);return{notes:s.notes,fifths:s.fifths,num:s.num,den:s.den}}
+function melodyNeeds(x){const id=x.id;if(NEEDS_CACHE.has(id))return NEEDS_CACHE.get(id);let need=[];
+  try{const{notes,fifths,num,den}=rawNotes(x);const hasR=notes.some(n=>n.hand==='R');const h=hasR?'R':'L';const by=new Map();for(const n of notes){if(n.hand!==h)continue;const k=n.start.toFixed(4);const c=by.get(k);if(!c||(h==='R'?n.midi>c.midi:n.midi<c.midi))by.set(k,n)}
+    const mel=[...by.values()].sort((a,b)=>a.start-b.start);const ms=mel.map(n=>n.midi);const add=(lv,why)=>{if(!need.some(z=>z[0]===lv))need.push([lv,why])};
+    if(h==='L')add('Bass clef and left hand','the tune is in the left hand');
+    
+    if(fifths)add('Sharps, flats and keys','a key signature');if(ms.some(m=>ISBLK(m)))add('Black keys: sharps and flats','black keys');
+    const span=Math.max(...ms.map(WIX))-Math.min(...ms.map(WIX));if(span>9)add('Scales and fingering','a range well beyond an octave');else if(span>4)add('Reading the treble clef','more than five notes, so the hand moves');
+    if(h==='R'&&(Math.max(...ms)>84||Math.min(...ms)<55))add('Intermediate pieces','notes far above or below the staff')}catch(e){need=[]}
+  NEEDS_CACHE.set(id,need);return need}
+function levelPassed(t){const L=COURSE.find(l=>l.t===t);if(!L)return true;return L.L.every(l=>doneL(l)||skip[l.id])||frontier()>=FLAT.indexOf(L.L[L.L.length-1])}
+function songStatus(x){const miss=melodyNeeds(x).filter(([t])=>!levelPassed(t));if(miss.length){const lv=Math.max(...miss.map(z=>COURSE.findIndex(l=>l.t===z[0])));return{red:true,txt:`Not yet — needs ${miss.map(z=>z[1]).join(', ')} · unlocks after Level ${lv+1}: ${COURSE[lv].t}`}}
+  const two=(()=>{const{notes}=rawNotes(x);return notes.some(n=>n.hand==='R')&&notes.some(n=>n.hand==='L')})();if(!two)return{red:false,txt:''};const a=store.get('arrPick',{})[x.id]||autoArr(x.lib?x:{...x,lib:x.n?x:null});return{red:false,txt:a==='full'?'':`${ARRN[a]} for now`}}
 /* ================= boot ================= */
 readColors();matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readColors);new MutationObserver(readColors).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 renderLearn();renderSongs();renderMine();updConn();initChords();loadLib();
