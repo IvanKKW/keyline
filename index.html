@@ -24,6 +24,7 @@
 --felt:light-dark(#a3231b,#e0574c);--rh:light-dark(#1f4fd1,#73a2ff);--lh:light-dark(#c24a0e,#ff9b5e);
 --ok:light-dark(#17803d,#4fd67f);--bad:light-dark(#d42a2a,#ff6b6b);--paper:light-dark(#fffefb,#121315);--auto:light-dark(#a9a6a0,#5d5f63);
 --kw:light-dark(#fffdf8,#e9e6df);--kb:light-dark(#1a1a1c,#050506)}
+@supports not (color:light-dark(#000,#fff)){:root{--bg:#fbfaf7;--panel:#fff;--panel2:#f1efea;--line:#e2dfd8;--ink:#151515;--mute:#6d6a63;--felt:#a3231b;--rh:#1f4fd1;--lh:#c24a0e;--ok:#17803d;--bad:#d42a2a;--paper:#fffefb;--auto:#a9a6a0;--kw:#fffdf8;--kb:#1a1a1c}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -566,6 +567,7 @@ const held=new Set();
 function noteOn(m,vel,src){
   held.add(m);$('#lastKey').textContent=midiName(m);
   const local=src==='screen'||src==='keys';
+  if(!local&&Out.echo(m))return;
   if(Cal.active)Cal.press();
   if(local)AU.on(m,vel||.8);else if(prefs.sound&&!Out.ok())AU.on(m,vel||.8);
   if(!$('#player').hidden)Engine.input(m);
@@ -578,7 +580,7 @@ const Conn={midi:null,ble:null,bleName:'',midiNames:[]};
 async function connectMIDI(){
   const err=$('#connErr');err.textContent='';
   if(!navigator.requestMIDIAccess){err.textContent='This browser has no Web MIDI. Android: use Chrome. iPhone: use the Web MIDI Browser app, or Pair Bluetooth in Bluefy.';return}
-  try{const acc=await navigator.requestMIDIAccess({sysex:false});Conn.midi=acc;const bind=()=>{Conn.midiNames=[];acc.inputs.forEach(inp=>{inp.onmidimessage=e=>midiBytes(e.data,'midi');Conn.midiNames.push(inp.name||'MIDI input')});Out.port=null;acc.outputs.forEach(o=>{if(!Out.port||Conn.midiNames.includes(o.name))Out.port=o});updConn()};acc.onstatechange=bind;bind();
+  try{const acc=await navigator.requestMIDIAccess({sysex:false});Conn.midi=acc;const bind=()=>{Conn.midiNames=[];acc.inputs.forEach(inp=>{inp.onmidimessage=e=>midiBytes(e.data,'midi');Conn.midiNames.push(inp.name||'MIDI input')});Out.port=null;acc.outputs.forEach(o=>{if(!Out.port||Conn.midiNames.includes(o.name))Out.port=o});if(!Conn.midiNames.length&&!Conn.ble)onPianoLost();updConn()};acc.onstatechange=bind;bind();
     if(!Conn.midiNames.length)err.textContent='MIDI is allowed but no input is connected. Plug in USB, or use Pair Bluetooth piano.'}
   catch(e){err.textContent=blockedMsg(e,'MIDI')}}
 function blockedMsg(e,what){const s=String(e&&e.message||e);if(e&&e.name==='SecurityError'||/policy|disallowed|not allowed|sandbox/i.test(s))return what+' is blocked in this embedded viewer. Open the standalone copy of this app (see the note at the top of this card).';if(e&&e.name==='NotFoundError')return'No device chosen.';return what+' error: '+s}
@@ -593,7 +595,7 @@ async function connectBLE(all){
   try{const dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:[BLE_SVC]}:{filters:[{services:[BLE_SVC]}]});
     err.textContent='Connecting to '+(dev.name||'piano')+'…';
     const go=async()=>{const srv=await dev.gatt.connect();const svc=await srv.getPrimaryService(BLE_SVC);const ch=await svc.getCharacteristic(BLE_CHR);ch.addEventListener('characteristicvaluechanged',e=>bleParse(new Uint8Array(e.target.value.buffer)));await ch.startNotifications();try{await ch.readValue()}catch(e){}Out.bleChr=ch;Conn.ble=dev;Conn.bleName=dev.name||'Bluetooth piano';err.textContent='';updConn()};
-    dev.addEventListener('gattserverdisconnected',async()=>{Conn.ble=null;Out.bleChr=null;updConn();for(let k=0;k<3;k++){await new Promise(r=>setTimeout(r,1200));try{await go();return}catch(e){}}$('#connErr').textContent='Piano disconnected. Tap Pair Bluetooth piano to reconnect.'});
+    dev.addEventListener('gattserverdisconnected',async()=>{Conn.ble=null;Out.bleChr=null;updConn();onPianoLost();for(let k=0;k<6;k++){await new Promise(r=>setTimeout(r,1000+k*700));try{await go();if(!$('#player').hidden)fb(Engine.paused?'Piano reconnected — tap the score to resume':'Piano reconnected','ok');return}catch(e){}}if(!$('#player').hidden)fb('Piano disconnected. Go to Setup → Pair Bluetooth piano.','bad');$('#connErr').textContent='Piano disconnected. Tap Pair Bluetooth piano to reconnect.'});
     await go()}
   catch(e){err.textContent=e&&e.name==='NotFoundError'?'No piano chosen. If yours wasn’t listed, try "Show all Bluetooth devices" below.':blockedMsg(e,'Bluetooth')}}
 function updConn(){const p=$('#connPill');const name=Conn.ble?Conn.bleName:Conn.midiNames.length?Conn.midiNames[0]:'';p.classList.toggle('on',!!name);p.querySelector('span').textContent=name?name:'No piano · tap to connect';renderCaps()}
@@ -620,7 +622,7 @@ function fitCanvas(cv){const r=cv.getBoundingClientRect(),dpr=Math.min(3,deviceP
 const SH_T=[38,35,39,36,33,37,34],FL_T=[34,37,33,36,32,35,31];
 function drawStaff(){
   const cv=$('#cvStaff');const{ctx,W,H}=fitCanvas(cv);const s=Engine.song;ctx.fillStyle=C.paper;ctx.fillRect(0,0,W,H);if(!s)return;
-  const both=s.useT&&s.useB;const sp=Math.max(5.5,Math.min(both?13:15,H/(both?21:13.5)));
+  const both=s.useT&&s.useB;const sp=Math.max(5.5,Math.min(both?18:20,H/(both?21:13.5),W/30));
   let topT=0,topB=0;if(both){topT=(H-14*sp)/2+sp*.3;topB=topT+10*sp}else if(s.useT)topT=(H-4*sp)/2;else topB=(H-4*sp)/2;
   const staves=[];if(s.useT)staves.push(['T',topT]);if(s.useB)staves.push(['B',topB]);
   const yFor=(d,st)=>st==='T'?topT+4*sp-(d-30)*sp/2:topB+4*sp-(d-18)*sp/2;
@@ -801,15 +803,16 @@ function showResults(sc,stars,best,full){const s=Engine.stats;const o=$('#overla
   const tough=tb.length?`<p>Most mistakes in bar${tb.length>1?'s':''} ${tb.join(', ')}.</p>`:'';
   const msg=stars===3?'Excellent.':stars===2?'Good — one more run for 3 stars.':stars===1?'Getting there. Try a slower tempo or one hand.':'Slow it down with − and try again.';
   o.innerHTML=`<div class="ocard"><small>${esc(Engine.item.t||Engine.song.title)}</small><div class="rstars">${'★'.repeat(stars)}<i>${'★'.repeat(3-stars)}</i></div><div class="big">${Math.round(sc*100)}%</div><p>${esc(detail)}</p>${tough}<p>${esc(msg)}${best?' New best saved.':''}${full?'':' (Stars are saved for the full arrangement with all hands.)'}</p><div class="btns"><button class="btn primary" data-a="again">Play again</button>${lr?`<button class="btn" data-a="loopTough" data-r="${JSON.stringify(lr)}">Loop bars ${lr[0]}–${lr[1]}</button>`:''}${nx?'<button class="btn" data-a="next">Next lesson</button>':''}<button class="btn" data-a="back">Done</button></div></div>`;
-  o.querySelector('[data-a=again]').onclick=()=>{Engine.regen();Engine.start()};const lt=o.querySelector('[data-a=loopTough]');if(lt)lt.onclick=()=>setLoop(JSON.parse(lt.dataset.r),false);if(nx)o.querySelector('[data-a=next]').onclick=()=>openItem(nx);o.querySelector('[data-a=back]').onclick=closePlayer}
+  o.querySelector('[data-a=again]').onclick=()=>{Engine.regen();Engine.start()};const lt=o.querySelector('[data-a=loopTough]');if(lt)lt.onclick=()=>setLoop(JSON.parse(lt.dataset.r),false);if(nx)o.querySelector('[data-a=next]').onclick=()=>openItem(nx);o.querySelector('[data-a=back]').onclick=()=>closePlayer()}
 function resolveHint(it){const m=prefs.hintMode;if(m!=='auto')return m;return it.kind==='lesson'&&it.lv===0?'always':'delay'}
 function resolveGhost(it){const g=prefs.ghost;if(g!=='auto')return g==='on';if(it.kind==='lesson')return it.lv<=6;if(it.kind==='song')return it.lv<=2;if(it.kind==='lib')return it.lib.lv<=2;return false}
 function openItem(it,dk){try{const o=it.o||{};Engine.dailyKey=dk||null;Engine.mode=o.mode||'wait';Engine.names=!!o.names;Engine.hintMode=resolveHint(it);Engine.ghost=resolveGhost(it);Engine.tpct=1;Engine.hands='both';Engine.load(it)}catch(e){alertBox('Could not open this song: '+e.message);return}
-  $('#home').hidden=true;$('#player').hidden=false;$('#pTitle').textContent=it.t||Engine.song.title;$('#pSub').textContent=itemLabel(it);syncBar();fb('');showIntro();startLoop()}
-function closePlayer(){closeMore();$('#cardLayer').hidden=true;Engine.stop();Engine.song=null;$('#player').hidden=true;$('#home').hidden=false;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});renderLearn();renderSongs();renderMine()}
+  $('#home').hidden=true;$('#player').hidden=false;$('#pTitle').textContent=it.t||Engine.song.title;$('#pSub').textContent=itemLabel(it);syncBar();fb('');showIntro();startLoop();try{if(location.hash!=='#play')location.hash='play'}catch(e){}}
+function closePlayer(fromNav){if(!fromNav&&location.hash==='#play'){history.back();return}closeMore();$('#cardLayer').hidden=true;Engine.stop();Engine.song=null;$('#player').hidden=true;$('#home').hidden=false;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});renderLearn();renderSongs();renderMine()}
 function alertBox(t){const e=$('#txtErr');e.textContent=t}
 function restartKeep(){const wasRunning=Engine.running;Engine.stop();Engine.regen();syncBar();if(wasRunning)Engine.start();else showIntro()}
-$('#pBack').onclick=closePlayer;
+$('#pBack').onclick=()=>closePlayer();
+addEventListener('hashchange',()=>{if(location.hash!=='#play'&&!$('#player').hidden)closePlayer(true)});
 $('#segMode').onclick=e=>{const v=e.target.dataset.v;if(!v)return;Engine.mode=v;restartKeep()};
 $('#segHand').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;Engine.hands=b.dataset.v;restartKeep()};
 const tStep=d=>{Engine.tpct=Math.round(Math.max(.4,Math.min(1.5,Engine.tpct+d))*10)/10;syncBar();if(Engine.running&&(Engine.mode==='timed'||Engine.listening))restartKeep()};
@@ -1036,9 +1039,10 @@ function drawFall(){const cv=$('#cvStaff');const{ctx,W,H}=fitCanvas(cv);const s=
   const msg=Engine.overlayText();if(msg){ctx.font=`800 ${Math.min(80,H/3)}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=alpha(C.felt,.85);ctx.fillText(msg,W/2,H/2)}}
 
 /* ================= MIDI out to the piano ================= */
-const Out={port:null,bleChr:null,q:Promise.resolve(),
+const Out={port:null,bleChr:null,q:Promise.resolve(),sent:new Map(),
+  echo(m){const t=this.sent.get(m);return this.ok()&&t!=null&&Math.abs(performance.now()-t)<150},
   ok(){return prefs.outPiano&&!!(this.port||this.bleChr)},
-  raw(bytes,at){if(this.port){try{this.port.send(bytes,at)}catch(e){}return}
+  raw(bytes,at){if((bytes[0]&0xF0)===0x90)this.sent.set(bytes[1],at);if(this.port){try{this.port.send(bytes,at)}catch(e){}return}
     if(this.bleChr){const ch=this.bleChr;const go=()=>{const ts=Math.floor(performance.now())&0x1FFF;const pkt=new Uint8Array([0x80|((ts>>7)&0x3F),0x80|(ts&0x7F),...bytes]);this.q=this.q.then(()=>ch.writeValueWithoutResponse?ch.writeValueWithoutResponse(pkt):ch.writeValue(pkt)).catch(()=>{})};const d=at-performance.now();if(d>4)setTimeout(go,d);else go()}},
   note(m,delay,dur,vel){const t=performance.now()+Math.max(0,delay)*1000;this.raw([0x90,m,Math.max(1,Math.round(vel*110))],t);this.raw([0x80,m,0],t+Math.max(.06,dur)*1000)},
   on(m,vel){this.raw([0x90,m,Math.max(1,Math.round(vel*110))],performance.now())},
@@ -1065,6 +1069,9 @@ const Cal={active:false,clicks:[],presses:[],
     $('#calOut').textContent=`Measured ${Math.round(med)} ms from ${ds.length} presses. Timed mode now corrects by ${v} ms.`}};
 function setLatOpt(){const s=$('#optLat');if(![...s.options].some(o=>+o.value===prefs.lat)){const o=document.createElement('option');o.value=prefs.lat;o.textContent=prefs.lat+' ms (calibrated)';s.appendChild(o)}s.value=String(prefs.lat)}
 $('#calBtn').onclick=()=>Cal.start();
+function persistAll(){Stats.flush();store.set('notes',noteStat)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)persistAll();else if(Engine.running)wake(true)});addEventListener('pagehide',persistAll);
+function onPianoLost(){if(!$('#player').hidden&&Engine.running){if((Engine.mode==='timed'||Engine.listening)&&!Engine.paused)Engine.togglePause();fb('Piano disconnected — reconnecting…','bad')}}
 
 /* ================= backup ================= */
 $('#bkShow').onclick=()=>{const t=$('#bkText');t.hidden=false;t.dataset.mode='show';t.value=JSON.stringify({app:'keyline',v:3,prefs,progress:prog,mine,log:Stats.log,seen,skip,notes:noteStat,daily});$('#bkErr').textContent=''};
@@ -1143,9 +1150,10 @@ function showCards(list,done){const o=$('#cardLayer');let i=0;const next=()=>{if
 /* ================= boot ================= */
 readColors();matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readColors);new MutationObserver(readColors).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 renderLearn();renderSongs();renderMine();updConn();initChords();loadLib();
-try{if('serviceWorker'in navigator&&location.protocol==='https:'&&window.self===window.top)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+try{if(location.hash==='#play')history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+try{if('serviceWorker'in navigator&&location.protocol==='https:'&&window.self===window.top){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!Engine.running&&$('#player').hidden)location.reload()});navigator.serviceWorker.register('sw.js').catch(()=>{})}}catch(e){}
 if(document.fonts&&document.fonts.load)Promise.all(['\u{1D11E}','\u{1D122}','♯♭♮','\u{1D13D}\u{1D13E}\u{1D13F}'].map(t=>document.fonts.load('40px Mus',t))).then(()=>{for(const k in GM)delete GM[k]}).catch(()=>{});
-window.__kl={libSong,bleParse,held,noteOn:(m)=>noteOn(m,.8,'test'),noteOff:m=>noteOff(m,'test'),Engine,COURSE,SONGS,parseSong,openItem,FLAT,parseMidiFile};
+window.__kl={Out,prefs,onPianoLost,drawStaff,drawFall,drawKb,KB,derive,showResults,seen:()=>seen,libSong,bleParse,held,noteOn:(m)=>noteOn(m,.8,'test'),noteOff:m=>noteOff(m,'test'),Engine,COURSE,SONGS,parseSong,openItem,FLAT,parseMidiFile};
 }
 </script>
 </body>
