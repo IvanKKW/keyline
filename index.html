@@ -570,8 +570,35 @@ const DP_LEVEL={t:'Dynamics and pedal',d:'Loud and soft (p, f) and the sustain p
  {id:'dp-2',nu:1,t:'Forte, then an echo',i:'Play each phrase loudly, then repeat it softly like an echo. Keep the rhythm the same; only the weight of your fingers changes.',s:'tempo: 76\nRH: {f} G4@5 E4@3 C4@1 E4@3 | G4@5:2 G4:2 | {p} G4@5 E4@3 C4@1 E4@3 | G4@5:4 | {f} F4@4 D4@2 B3@1 D4@2 | F4@4:2 F4:2 | {p} E4@3 D4@2 C4@1:2 | C4:4\nLH: {f} C3:4 | C3:4 | {p} C3:4 | C3:4 | {f} G2:4 | G2:4 | {p} C3:4 | C3:4'},
  {id:'dp-3',nu:1,t:'Sustain pedal: down and up',i:'Use your right foot on the right-hand pedal, heel on the floor. “Ped.” = press it down; ✱ = lift it. At each new chord, lift and press again so the old chord stops ringing. Checked with your piano connected (and a pedal plugged into it).',s:'tempo: 60\nLH: {ped} C3+G3:4 | {*} {ped} F2+C3:4 | {*} {ped} G2+D3:4 | {*} {ped} C3+G3:4 | {*}\nRH: E4+G4+C5:4 | F4+A4+C5:4 | D4+G4+B4:4 | E4+G4+C5:4'},
  {id:'dp-4',nu:1,t:'Pedal under a melody',i:'Change the pedal once per bar, just after the new bass note. The melody stays smooth while the bass keeps ringing.',s:'tempo: 66\ntime: 3/4\nRH: {mp} E4@3 F4@4 G4@5 | G4:3 | A4 G4 F4 | E4:3 | D4@2 E4 F4 | G4:3 | F4 E4 D4 | C4@1:3\nLH: {ped} C3:3 | {*} {ped} C3:3 | {*} {ped} F2:3 | {*} {ped} C3:3 | {*} {ped} G2:3 | {*} {ped} C3:3 | {*} {ped} G2:3 | {*} {ped} C3:3 | {*}'}]};
-COURSE.splice(1,0,SF_LEVEL);
-COURSE.splice(COURSE.findIndex(l=>l.t==='Intermediate pieces'),0,DP_LEVEL);
+/* gentle-start restructure: same lesson ids (progress kept), new in-between steps */
+const NEWL={
+ 'b-cd':{t:'C and D',i:'Keep your thumb (1) on Middle C. Finger 2 rests on D, the next white key to the right. Only two keys in this lesson.',s:'tempo: 66\nRH: C4@1 D4@2 C4@1 D4@2 | C4@1 C4@1 D4@2:2 | D4@2 C4@1 D4@2 C4@1 | C4@1:4'},
+ 'b-cf':{t:'Add F',i:'Fingers 1-2-3-4 on C, D, E, F. F is the white key just left of the group of three black keys.',s:'tempo: 70\nRH: C4@1 D4@2 E4@3 F4@4 | F4@4 E4@3 D4@2 C4@1 | E4@3 F4@4 E4@3 D4@2 | C4@1:4'},
+ 'b-hcb':{t:'First tune: Hot Cross Buns',i:'Your first real tune uses only C, D and E. Say the words in your head: hot cross buns.',s:'title: Hot Cross Buns\ntempo: 72\nRH: E4@3 D4@2 C4@1:2 | E4@3 D4@2 C4@1:2 | C4@1 C4 C4 C4 | D4@2 D4 D4 D4 | E4@3 D4@2 C4@1:2'},
+ 'b-l1':{t:'Left thumb on Middle C',i:'Now the left hand. Put your LEFT thumb (1) on the same Middle C. Finger 2 rests on B, the white key just below it.',s:'tempo: 66\nLH: C4@1 B3@2 C4@1 B3@2 | C4@1:2 B3@2:2 | B3@2 C4@1 B3@2 C4@1 | C4@1:4'},
+ 'b-l2':{t:'Left hand: C, B and A',i:'Add finger 3 on A. The left hand walks DOWN the keyboard from Middle C.',s:'tempo: 66\nLH: C4@1 B3@2 A3@3 B3@2 | C4@1 B3@2 A3@3:2 | A3@3 B3@2 C4@1 B3@2 | C4@1:4'},
+ 'b-l3':{t:'Middle C position, left hand',i:'Five fingers on five keys: thumb on Middle C, then B, A, G, and little finger (5) on F.',s:'tempo: 70\nLH: C4@1 B3@2 A3@3 G3@4 | F3@5:2 F3@5:2 | G3@4 A3@3 B3@2 C4@1 | C4@1:4'},
+ 'b-l4':{t:'Taking turns at Middle C',i:'Both thumbs share Middle C. The right hand plays up, then the left hand plays down — never at the same time.',s:'tempo: 70\nRH: C4@1 D4@2 E4@3:2 | r:4 | E4@3 D4@2 C4@1:2 | r:4\nLH: r:4 | C4@1 B3@2 A3@3:2 | r:4 | A3@3 B3@2 C4@1:2'},
+ 'b-t1':{t:'C, D, E on the staff',i:'Middle C sits on its own short line below the staff. D hangs just under the bottom line; E sits on the bottom line. Names are shown this time.',o:{names:true},g:()=>drill(['C4','D4','E4'],16,'RH')},
+ 'b-t2':{t:'Reading drill: add A',i:'One step past C position: A is the second space. Your hand stretches one key, or shift your thumb up to D.',g:()=>drill(['C4','D4','E4','F4','G4','A4'],19,'RH')},
+ 'b-b1':{t:'Bass clef near Middle C',i:'The left-hand Middle C position (F to C) on the bass clef: Middle C sits on a short line ABOVE the bass staff, A is on the top line, F on the fourth line.',o:{names:true},g:()=>drill(['F3','G3','A3','B3','C4'],16,'LH')},
+ 'b-h1':{t:'Right hand plays, left hand holds',i:'First time with both hands: the left hand just holds one long note per bar while the right hand plays. Practise R alone first if you like.',s:'tempo: 66\nRH: '+fingerC('C4 D4 E4 F4 | G4:4 | G4 F4 E4 D4 | C4:4','R')+'\nLH: C3@5:4 | C3@5:4 | G3@1:4 | C3@5:4'}};
+for(const[k,v]of Object.entries(NEWL)){v.id=k;v.nu=1}
+const BYID={};COURSE.concat([SF_LEVEL,DP_LEVEL]).forEach(L=>L.L.forEach(l=>{BYID[l.id]=l}));Object.assign(BYID,NEWL);
+const LVO=Object.fromEntries(COURSE.map(L=>[L.L[0].id,L.o]));
+BYID['c1-5'].i='Black keys come in groups of two and three. The black key right of C is C♯ (also called D♭); right of F is F♯. The next lessons show how ♯ and ♭ are written on the staff.';
+BYID['c1-5'].o={names:true,...(BYID['c1-5'].o||{})};BYID['c1-6'].o={names:true,...(BYID['c1-6'].o||{})};
+const PLAN=[
+ ['Middle C and the right hand','Start at Middle C and add one finger at a time. Note names are shown.',{names:true},['c1-1','b-cd','c1-2','b-cf','c1-3','b-hcb']],
+ ['Middle C and the left hand','The left hand starts on the same Middle C and walks down, then moves to its own C position.',{names:true},['b-l1','b-l2','b-l3','b-l4','c1-4']],
+ ['Reading the treble clef','The right-hand staff, starting from Middle C. Names fade out as you go.',{names:false},['b-t1','c2-3','c2-5','c2-6','b-t2','c2-4','c2-1','c2-2']],
+ [null,null,null,COURSE[2].L.map(l=>l.id)],
+ ['Bass clef and left hand','The lower staff, starting from Middle C and moving down.',{names:false},['b-b1','c4-3','c4-4','c4-1','c4-2','c4-5']],
+ ['Hands together','First one hand holds while the other plays, then both move. Practise each hand first with L / R.',{},['c1-6','b-h1',...COURSE[4].L.map(l=>l.id)]],
+ ['Black keys: sharps and flats','The black keys, and how ♯, ♭ and ♮ are written on the staff.',{names:true},['c1-5',...SF_LEVEL.L.map(l=>l.id)]]];
+const NEWC=PLAN.map((p,i)=>{if(!p[0]){const L=COURSE[2];return{t:L.t,d:L.d,o:L.o,L:L.L}}return{t:p[0],d:p[1],o:p[2],L:p[3].map(id=>BYID[id])}});
+const REST=COURSE.slice(5);REST.splice(REST.findIndex(l=>l.t==='Intermediate pieces'),0,DP_LEVEL);
+COURSE.length=0;COURSE.push(...NEWC,...REST);
 COURSE.forEach((lv,li)=>lv.L.forEach((l,j)=>{l.lv=li;l.j=j;l.kind='lesson';l.o={...lv.o,...(l.o||{})}}));
 const FLAT=COURSE.flatMap(l=>l.L);
 
@@ -886,8 +913,8 @@ function showResults(sc,stars,best,full,extra){const s=Engine.stats;const o=$('#
   const msg=stars===3?'Excellent.':stars===2?'Good — one more run for 3 stars.':stars===1?'Getting there. Try a slower tempo or one hand.':'Slow it down with − and try again.';
   o.innerHTML=`<div class="ocard"><small>${esc(Engine.item.t||Engine.song.title)}</small><div class="rstars">${'★'.repeat(stars)}<i>${'★'.repeat(3-stars)}</i></div><div class="big">${Math.round(sc*100)}%</div><p>${esc(detail)}</p>${tough}${more}<p>${esc(msg)}${best?' New best saved.':''}${full?'':' (Stars are saved for the full arrangement with all hands.)'}</p><div class="btns"><button class="btn primary" data-a="again">Play again</button>${lr?`<button class="btn" data-a="loopTough" data-r="${JSON.stringify(lr)}">Loop bars ${lr[0]}–${lr[1]}</button>`:''}${nx?'<button class="btn" data-a="next">Next lesson</button>':''}${hasRec?'<button class="btn" data-a="replay">Replay my take</button><button class="btn" data-a="mid">Save take (.mid)</button>':''}<button class="btn" data-a="back">Done</button></div></div>`;
   o.querySelector('[data-a=again]').onclick=()=>{Replay.stop();const k=Engine.item.kind;if(k==='ladder'){openItem(ladderItem());return}if(k==='rhythm'){openItem(rhythmItem());return}Engine.regen();Engine.start()};const rp=o.querySelector('[data-a=replay]');if(rp)rp.onclick=()=>Replay.toggle(rp);const md=o.querySelector('[data-a=mid]');if(md)md.onclick=()=>Replay.saveMid();const lt=o.querySelector('[data-a=loopTough]');if(lt)lt.onclick=()=>setLoop(JSON.parse(lt.dataset.r),false);if(nx)o.querySelector('[data-a=next]').onclick=()=>openItem(nx);o.querySelector('[data-a=back]').onclick=()=>closePlayer()}
-function resolveHint(it){if(it.kind==='test')return'off';const m=prefs.hintMode;if(m!=='auto')return m;return it.kind==='lesson'&&it.lv===0?'always':'delay'}
-function resolveGhost(it){const g=prefs.ghost;if(g!=='auto')return g==='on';if(it.kind==='lesson')return it.lv<=6;if(it.kind==='song')return it.lv<=2;if(it.kind==='lib')return it.lib.lv<=2;return false}
+function resolveHint(it){if(it.kind==='test')return'off';const m=prefs.hintMode;if(m!=='auto')return m;return it.kind==='lesson'&&it.lv<=1?'always':'delay'}
+function resolveGhost(it){const g=prefs.ghost;if(g!=='auto')return g==='on';if(it.kind==='lesson')return it.lv<=7;if(it.kind==='song')return it.lv<=2;if(it.kind==='lib')return it.lib.lv<=2;return false}
 function openItem(it,dk){try{const o=it.o||{};Engine.dailyKey=dk||null;Engine.mode=o.mode||'wait';Engine.names=!!o.names;Engine.hintMode=resolveHint(it);Engine.ghost=resolveGhost(it);Engine.tpct=1;Engine.hands='both';Engine.load(it)}catch(e){alertBox('Could not open this song: '+e.message);return}
   $('#home').hidden=true;$('#player').hidden=false;$('#pTitle').textContent=it.t||Engine.song.title;$('#pSub').textContent=itemLabel(it);syncBar();fb('');showIntro();startLoop();try{if(location.hash!=='#play')location.hash='play'}catch(e){}}
 function closePlayer(fromNav){if(!fromNav&&location.hash==='#play'){history.back();return}closeMore();Ear.close();Replay.stop();hideOverlay();$('#cardLayer').hidden=true;Engine.stop();Engine.song=null;$('#player').hidden=true;$('#home').hidden=false;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});renderLearn();renderSongs();renderMine()}
@@ -925,7 +952,7 @@ let looping=false;function startLoop(){if(looping)return;looping=true;const f=no
 /* ================= home UI ================= */
 const starHtml=n=>`<span class="stars" aria-label="${n} of 3 stars">${'★'.repeat(n)}<i>${'★'.repeat(3-n)}</i></span>`;
 const doneL=l=>!!(prog[l.id]&&prog[l.id].s>=1);
-function frontier(raw){let f=-1;FLAT.forEach((l,i)=>{if(!l.nu&&doneL(l))f=i});if(!raw&&tr.placed){const pi=FLAT.findIndex(l=>l.id===tr.placed);if(pi-1>f)f=pi-1}return f}
+const MOVED=new Set(['c1-5','c1-6','c1-4']);function frontier(raw){let f=-1;FLAT.forEach((l,i)=>{if(!l.nu&&!MOVED.has(l.id)&&doneL(l))f=i});if(!raw&&tr.placed){const pi=FLAT.findIndex(l=>l.id===tr.placed);if(pi-1>f)f=pi-1}return f}
 function catchUp(){const f=frontier(true);return FLAT.filter((l,i)=>l.nu&&i<f&&!doneL(l)&&!skip[l.id])}
 function continueTarget(){const f=frontier();return FLAT.find((l,i)=>i>f&&!doneL(l)&&!skip[l.id])||FLAT.find(l=>!doneL(l))||FLAT[0]}
 const prettyName=k=>k.replace('##','𝄪').replace('#','♯').replace(/b(?=-?\d)/,'♭');
@@ -1292,7 +1319,7 @@ function readSrc(lv,short){const bars=short?4:8,n=short?8:16;switch(lv){
   case 3:return drill(['G2','A2','B2','C3','D3','E3','F3','G3','A3','B3','C4'],n,'LH');case 4:return drillBoth(['C4','D4','E4','F4','G4','A4','B4','C5'],['F2','G2','A2','B2','C3','D3','E3','F3','G3'],n);
   case 5:return sight({keys:['C','G','F'],bars,durs:[1,1,2,.5],tempo:72});case 6:return sight({keys:['G','F','D','Bb'],bars,durs:[1,1,2,.5],lh:[40,59],tempo:66});
   case 7:return sight({keys:['D','A','Bb','Eb','E'],bars,durs:[1,.5,2,1.5],lh:'broken',tempo:66});default:return sight({keys:['D','A','E','Bb','Eb','Ab'],bars,durs:[1,.5,.25,2],sixteenths:true,lh:'broken',rh:[62,86],tempo:60})}}
-const TEST_NEXT=['c1-1','c2-1','c3-1','c5-1','c6-1','c7-1','c8-1','c9-1','c10-1'];
+const TEST_NEXT=['c1-1','b-l1','c3-1','c1-6','c1-5','c7-1','c8-1','c9-1','c10-1'];
 const testItem=k=>({id:null,kind:'test',stage:k,t:`Placement test · step ${k} of 8`,i:`${READ_DESC[k]}. Play what you see — no hints, no note names. Score 75% to go to the next step; stop when it gets too hard.`,o:{mode:'wait'},g:()=>readSrc(k,true)});
 const ladderItem=()=>({id:null,kind:'ladder',t:`Sight-reading ladder · Level ${tr.readLv}`,i:`${READ_DESC[tr.readLv]}. New music every time. 90% or better moves you up a level; under 60% moves you down. Keys light only after 2 seconds.`,o:{mode:'wait'},g:()=>readSrc(tr.readLv,false)});
 const RPOOL=[[],[['n:1'],['n:2'],['n:1','n:1'],['n:4']],[['r:1'],['n:1','r:1'],['r:2']],[['n:.5','n:.5'],['n:.5','n:.5','n:1']],[['n:1.5','n:.5']],[['r:.5','n:.5'],['n:.5','n:1','n:.5']],[['n:.25','n:.25','n:.25','n:.25'],['n:.5','n:.25','n:.25'],['n:.25','n:.25','n:.5']],[['n:.75','n:.25'],['n:.25','n:.5','n:.25']],[['n:.75','n:.25','n:.5','n:.5'],['r:.25','n:.25','n:.5']]];
